@@ -13,20 +13,34 @@
   <header class="hero">
     <div class="wrap">
       <h1>PCKK ツールリリースカタログ</h1>
-      <p>3つのOrganizationのリリースをバージョン別に探せます。</p>
       <p class="updated">最終更新 <!-- UPDATED --></p>
     </div>
   </header>
-  <div class="wrap controls">
-    <nav aria-label="Organization"><ul><!-- NAVIGATION --></ul></nav>
-    <label id="search-box" hidden>ツール・バージョンを検索
-      <input type="search" id="search" autocomplete="off">
-    </label>
+  <div class="wrap catalog-layout">
+    <nav class="org-nav" aria-labelledby="org-nav-label">
+      <p id="org-nav-label">組織</p>
+      <ul><!-- NAVIGATION --></ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <div class="catalog-controls" id="catalog-controls" role="search" aria-label="カタログ内検索" hidden>
+        <label class="search-box">カタログ内を検索
+          <input type="search" id="search" placeholder="ツール名、概要、バージョン、README" autocomplete="off">
+        </label>
+        <label class="sort-box">並び順
+          <select id="sort-order">
+            <option value="recent">リリースが新しい順</option>
+            <option value="name">名前順</option>
+          </select>
+        </label>
+        <p class="result-count" id="result-count" role="status"></p>
+      </div>
+      <div class="empty-search" id="empty-search" hidden>
+        <p>一致するツールやバージョンはありません。</p>
+        <button type="button" id="clear-search">検索をクリア</button>
+      </div>
+      <!-- ORGANIZATIONS -->
+    </main>
   </div>
-  <main class="wrap" id="main">
-    <p id="empty-search" role="status" hidden>一致するツールやバージョンはありません。</p>
-    <!-- ORGANIZATIONS -->
-  </main>
   <footer class="wrap footer"><a href="https://github.com/Pckk-DataTools/release-catalog">このサイトのソースコード</a></footer>
 </body>
 </html>

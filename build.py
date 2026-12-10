@@ -100,7 +100,10 @@ def collect(org, installation_token, preview_token=None):
         tools.append((repo, releases, latest, readme))
     if installation_token and not found_repo:
         raise RuntimeError(f"{org}: the GitHub App installation returned no repositories")
-    return sorted(tools, key=lambda tool: tool[0]["name"].casefold())
+    return sorted(
+        tools,
+        key=lambda tool: (-datetime.fromisoformat(tool[2]["published_at"]).timestamp(), tool[0]["name"].casefold()),
+    )
 
 
 def repository_readme(org, repo, path, token):
@@ -135,7 +138,7 @@ def release_row(repo_url, release, *, latest, public):
     tag = release["tag_name"]
     tag_path = quote(tag, safe="")
     release_url = f"{repo_url}/releases/tag/{tag_path}"
-    label = ("最新の先行版" if release["prerelease"] else "最新") if latest else ""
+    label = ("最新の先行版" if release["prerelease"] else "最新版") if latest else ""
     status = f'<span class="latest-label">{label}</span>' if label else ""
     title = release["name"] if public else None
     title_html = f'<span class="release-name">{escape(title)}</span>' if title and title != tag else ""
@@ -149,11 +152,11 @@ def release_row(repo_url, release, *, latest, public):
         <div class="version-heading">
           {status}<code>{escape(tag)}</code>{title_html}{prerelease}{date_html}
         </div>
-        <a href="{release_url}">GitHubでリリースを見る</a>
+        <a class="release-link" href="{release_url}" aria-label="{escape(tag)} のリリースをGitHubで見る">GitHubでリリースを見る</a>
       </div>"""
 
 
-def about_and_readme(repo_url, repo, readme, show_extra_about):
+def repository_about(repo, show_extra_about):
     description = repo["description"] or ""
     text = f"<p>{escape(description)}</p>" if description else '<p class="muted">説明未設定</p>'
     homepage = (repo.get("homepage") or "").strip() if show_extra_about else ""
@@ -162,23 +165,22 @@ def about_and_readme(repo_url, repo, readme, show_extra_about):
         valid_homepage = url.scheme in {"https", "http"} and bool(url.hostname)
     except ValueError:
         valid_homepage = False
-    website = f'<a href="{escape(homepage)}">{escape(homepage)}</a>' if valid_homepage else ""
+    website = f'<a class="project-link" href="{escape(homepage)}">プロジェクトサイト</a>' if valid_homepage else ""
     repo_topics = repo.get("topics") if show_extra_about else None
     topics = "".join(f"<li>{escape(topic)}</li>" for topic in repo_topics or [])
     topics_html = f'<ul class="topics" aria-label="トピック">{topics}</ul>' if topics else ""
-    readme_html = '<p class="muted readme-empty">README 未登録</p>'
-    if readme is not None:
-        readme_html = f"""
+    return f'<div class="about"><h4 class="about-label">概要</h4>{text}{website}{topics_html}</div>'
+
+
+def readme_disclosure(repo_url, readme):
+    if readme is None:
+        return '<p class="muted readme-empty">README 未登録</p>'
+    return f"""
         <details class="readme">
-          <summary>README 全文</summary>
+          <summary>README 全文 <span class="readme-match" hidden>本文に一致</span></summary>
           <a href="{repo_url}#readme">GitHubで README を見る</a>
           <div class="readme-content">{readme}</div>
         </details>"""
-    return f"""
-      <div class="repo-info">
-        <div class="about"><h4 class="about-label">概要</h4>{text}{website}{topics_html}</div>
-        {readme_html}
-      </div>"""
 
 
 def tool_card(org, repo, releases, latest, readme, *, local_preview):
@@ -186,27 +188,33 @@ def tool_card(org, repo, releases, latest, readme, *, local_preview):
     repo_url = f"https://github.com/{org}/{quote(name, safe='')}"
     public = is_public(repo)
     description = repo["description"] or ""
-    private = '<span class="status">非公開</span>' if not public else ""
+    private = '<span class="status status-private">非公開</span>' if not public else ""
     archived = '<span class="status">アーカイブ済み</span>' if repo["archived"] else ""
-    versions = release_row(repo_url, latest, latest=True, public=public)
+    latest_row = release_row(repo_url, latest, latest=True, public=public)
     history = [release for release in releases if release["id"] != latest["id"]]
+    history_html = ""
     if history:
         entries = "".join(release_row(repo_url, version, latest=False, public=public) for version in history)
-        versions += f"""
-      <details class="release-history">
-        <summary>その他のバージョン（{len(history)}件）</summary>
-        {entries}
-      </details>"""
-    keywords = " ".join([name, description, *(release["tag_name"] for release in releases)])
+        history_html = f"""
+        <details class="release-history">
+          <summary>バージョン履歴 <span class="disclosure-count">{len(history)}件</span></summary>
+          {entries}
+          <a class="all-releases" href="{repo_url}/releases">GitHubのリリース一覧</a>
+        </details>"""
+    keywords = " ".join([org, name, description, latest["tag_name"]])
     return f"""
-    <article class="tool" data-search="{escape(keywords)}">
-      <header class="tool-heading">
-        <div><h3><a href="{repo_url}">{escape(name)}</a></h3>{private}{archived}</div>
-        <a class="all-releases" href="{repo_url}/releases">リリース一覧</a>
-      </header>
-      <div class="versions">{versions}
+    <article class="tool" data-search="{escape(keywords)}" data-name="{escape(name)}">
+      <div class="tool-overview">
+        <header class="tool-heading">
+          <h3><a href="{repo_url}">{escape(name)}</a></h3>{private}{archived}
+        </header>
+        {repository_about(repo, public or local_preview)}
       </div>
-      {about_and_readme(repo_url, repo, readme, public or local_preview)}
+      <div class="release-overview">{latest_row}</div>
+      <div class="tool-details">
+        {history_html}
+        {readme_disclosure(repo_url, readme)}
+      </div>
     </article>"""
 
 
@@ -225,13 +233,16 @@ def build(output, include_nonpublic, preview_token=None):
         anchor = org.lower()
         releases = sum(len(tool[1]) for tool in tools)
         print(f"{org}: {len(tools)} repositories, {releases} published releases", flush=True)
-        nav.append(f'<li><a href="#{anchor}">{org} <span>{len(tools)}</span></a></li>')
+        nav.append(f'<li><a href="#{anchor}">{org} <span data-count>{len(tools)}</span></a></li>')
         cards = "".join(tool_card(org, *tool, local_preview=bool(preview_token)) for tool in tools)
         empty = '<p class="muted">公開済みリリースのあるリポジトリはありません。</p>'
         sections.append(f"""
   <section class="organization" id="{anchor}" aria-labelledby="{anchor}-heading">
-    <h2 id="{anchor}-heading">{org}</h2>
-    {cards or empty}
+    <header class="organization-heading">
+      <h2 id="{anchor}-heading">{org}</h2>
+      <span data-section-count>{len(tools)}件</span>
+    </header>
+    <div class="tool-list">{cards or empty}</div>
   </section>""")
 
     now = datetime.now(JST).replace(microsecond=0)
