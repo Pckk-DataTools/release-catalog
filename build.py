@@ -96,9 +96,7 @@ def collect(org, installation_token, preview_token=None):
             if data:
                 latest_id = json.loads(data)["id"]
                 latest = next((release for release in releases if release["id"] == latest_id), latest)
-        readme = None
-        if is_public(repo) or preview_token:
-            readme = repository_readme(org, repo, path, token)
+        readme = repository_readme(org, repo, path, token)
         tools.append((repo, releases, latest, readme))
     if installation_token and not found_repo:
         raise RuntimeError(f"{org}: the GitHub App installation returned no repositories")
@@ -176,23 +174,18 @@ def release_row(repo_url, release, *, latest, public):
       {closing}"""
 
 
-def about_and_readme(repo_url, repo, readme, show_content):
-    if not show_content:
-        return f"""
-      <div class="repo-info">
-        <a href="{repo_url}">GitHubで概要を見る</a>
-        <a href="{repo_url}#readme">GitHubで README を見る</a>
-      </div>"""
+def about_and_readme(repo_url, repo, readme, show_extra_about):
     description = repo["description"] or ""
     text = f"<p>{escape(description)}</p>" if description else '<p class="muted">説明未設定</p>'
-    homepage = (repo.get("homepage") or "").strip()
+    homepage = (repo.get("homepage") or "").strip() if show_extra_about else ""
     try:
         url = urlsplit(homepage)
         valid_homepage = url.scheme in {"https", "http"} and bool(url.hostname)
     except ValueError:
         valid_homepage = False
     website = f'<a href="{escape(homepage)}">{escape(homepage)}</a>' if valid_homepage else ""
-    topics = "".join(f"<li>{escape(topic)}</li>" for topic in repo.get("topics") or [])
+    repo_topics = repo.get("topics") if show_extra_about else None
+    topics = "".join(f"<li>{escape(topic)}</li>" for topic in repo_topics or [])
     topics_html = f'<ul class="topics" aria-label="トピック">{topics}</ul>' if topics else ""
     readme_html = '<p class="muted readme-empty">README 未登録</p>'
     if readme is not None:
@@ -213,8 +206,7 @@ def tool_card(org, repo, releases, latest, readme, *, local_preview):
     name = repo["name"]
     repo_url = f"https://github.com/{org}/{quote(name, safe='')}"
     public = is_public(repo)
-    show_content = public or local_preview
-    description = (repo["description"] or "") if show_content else ""
+    description = repo["description"] or ""
     private = '<span class="status">非公開</span>' if not public else ""
     archived = '<span class="status">アーカイブ済み</span>' if repo["archived"] else ""
     versions = release_row(repo_url, latest, latest=True, public=public)
@@ -235,7 +227,7 @@ def tool_card(org, repo, releases, latest, readme, *, local_preview):
       </header>
       <div class="versions">{versions}
       </div>
-      {about_and_readme(repo_url, repo, readme, show_content)}
+      {about_and_readme(repo_url, repo, readme, public or local_preview)}
     </article>"""
 
 
