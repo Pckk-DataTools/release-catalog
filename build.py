@@ -4,9 +4,13 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import time
+import webbrowser
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from html import escape
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -54,19 +58,23 @@ def is_public(repo):
     return repo["visibility"] == "public" and repo["private"] is False
 
 
-def collect(org, installation_token):
+def collect(org, installation_token, preview_token=None):
     if installation_token:
         repos = github_list("installation/repositories", token=installation_token, collection="repositories")
     else:
-        repos = github_list(f"orgs/{org}/repos", token=os.environ.get("GH_TOKEN"), type="public")
+        repos = github_list(
+            f"orgs/{org}/repos",
+            token=preview_token or os.environ.get("GH_TOKEN"),
+            type="all" if preview_token else "public",
+        )
     tools = []
     for repo in repos:
-        if not installation_token and not is_public(repo):
+        if not (installation_token or preview_token) and not is_public(repo):
             continue
         if repo["owner"]["login"].casefold() != org.casefold():
             continue
         name = repo["name"]
-        token = installation_token or os.environ.get("GH_TOKEN")
+        token = installation_token or preview_token or os.environ.get("GH_TOKEN")
         releases = [
             release for release in github_list(f"repos/{org}/{quote(name, safe='')}/releases", token=token)
             if release["draft"] is False and release["published_at"]
@@ -141,18 +149,18 @@ def tool_card(org, repo, releases):
     </article>"""
 
 
-def build(output, include_nonpublic):
+def build(output, include_nonpublic, preview_token=None):
     nav = []
     sections = []
     tokens = {}
-    if include_nonpublic:
+    if include_nonpublic and not preview_token:
         for org in ORGANIZATIONS:
             token = os.environ.get(org.upper().replace("-", "_") + "_INSTALLATION_TOKEN")
             if not token:
                 raise RuntimeError(f"{org}: GitHub App installation token is required")
             tokens[org] = token
     for org in ORGANIZATIONS:
-        tools = collect(org, tokens.get(org))
+        tools = collect(org, tokens.get(org), preview_token)
         anchor = org.lower()
         releases = sum(len(releases) for _, releases in tools)
         print(f"{org}: {len(tools)} repositories, {releases} published releases", flush=True)
@@ -176,9 +184,29 @@ def build(output, include_nonpublic):
         shutil.copyfile(ROOT / "site" / filename, output / filename)
 
 
+def serve_preview(output):
+    handler = partial(SimpleHTTPRequestHandler, directory=str(output))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"Preview: {url} (Ctrl+C to stop)", flush=True)
+        webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "_site")
     parser.add_argument("--include-nonpublic", action="store_true")
+    parser.add_argument("--preview", action="store_true", help="serve the built site locally and open it in a browser")
     args = parser.parse_args()
-    build(args.output, args.include_nonpublic)
+    token = None
+    if args.preview and args.include_nonpublic:
+        token = subprocess.check_output(["gh", "auth", "token"], text=True).strip()
+        if not token:
+            parser.error("Run gh auth login to preview non-public repositories")
+    build(args.output, args.include_nonpublic, token)
+    if args.preview:
+        serve_preview(args.output)

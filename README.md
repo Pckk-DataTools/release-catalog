@@ -22,4 +22,6 @@ GitHub Pages は公開サイトです。非公開リポジトリを掲載する�
 
 ## ローカルでプレビューする
 
-Python 3.12 以上で `python build.py` を実行すると、公開リポジトリの一覧が `_site/` に生成されます。`python -m http.server --directory _site` でローカルプレビューできます。GitHub API の認証には環境変数 `GH_TOKEN` を利用できます。
+作業コピーのルートで `python build.py --preview` を実行すると、公開リポジトリの一覧を生成し、ローカルのブラウザーで開きます。非公開リポジトリも確認するには、GitHub CLI で対象のOrganizationにアクセスできるアカウントを選び、`python build.py --preview --include-nonpublic` を実行します。プレビューはこのPCのブラウザーから閲覧できます。
+
+HTMLやCSSを編集したら、Ctrl+Cでプレビューを終了し、同じコマンドを再実行してページを再生成します。Python 3.12 以上が必要です。`python build.py` でブラウザーを開かずに `_site/` を生成できます。公開データの取得に環境変数 `GH_TOKEN` も利用できます。
