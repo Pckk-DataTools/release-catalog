@@ -6,12 +6,14 @@ Pckk-GIS、Pckk-iRIC、Pckk-DataTools のリポジトリを横断して、バー
 
 - 毎日 06:17 JST に GitHub Actions がカタログを生成し、GitHub Pages に公開します。
 - 手動で更新するには、[Update release catalog](https://github.com/Pckk-DataTools/release-catalog/actions/workflows/pages.yml) で `Run workflow` を開き、`main` を選んで実行します。GitHub CLI でも `gh workflow run pages.yml --ref main -R Pckk-DataTools/release-catalog` で実行できます。
-- 起動時にリポジトリとリリースを再取得します。リリースのないリポジトリも一覧に含みます。GitHub API からの取得に失敗した場合は、その回の公開を中止します。
+- 起動時にリポジトリとリリースを再取得し、公開済みリリースのあるリポジトリを掲載します。GitHub API からの取得に失敗した場合は、その回の公開を中止します。
 - GitHub は、60日間活動のない公開リポジトリの定期ワークフローを無効にする場合があります。停止時は Actions でワークフローを再度有効にしてください。 [GitHub Actions のスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 ## 掲載内容
 
 GitHub Pages は公開サイトです。非公開リポジトリを掲載する設定では、リポジトリ名、公開済みリリースのタグ名、GitHub 上のリンクとリポジトリの状態が誰でも閲覧できます。非公開のソースや配布ファイルは、対応する GitHub のリンク先でリポジトリの閲覧権限を持つ人が取得できます。公開リポジトリの配布ファイルには直接リンクします。
+
+各リポジトリの最新リリースを常に表示し、その他のバージョンは折りたたんでいます。安定版がない場合は最新の先行版を表示します。公開リポジトリは About と README の原文も確認できます。非公開リポジトリの About と README は GitHub 上で確認でき、認証済みのローカルプレビューではページ内でも閲覧できます。
 
 ## GitHub App で全リポジトリを掲載する
 

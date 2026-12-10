@@ -13,7 +13,7 @@ from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 ORGANIZATIONS = ("Pckk-GIS", "Pckk-iRIC", "Pckk-DataTools")
@@ -22,34 +22,38 @@ API = "https://api.github.com"
 JST = timezone(timedelta(hours=9))
 
 
-def github_list(path, *, token=None, collection=None, **params):
+def github_request(path, *, token=None, accept="application/vnd.github+json", allow_missing=False):
     headers = {
-        "Accept": "application/vnd.github+json",
+        "Accept": accept,
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "PCKK-release-catalog",
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    request = Request(f"{API}/{path}", headers=headers)
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return response.read(), response.headers.get("Link", "")
+        except HTTPError as error:
+            if allow_missing and error.code == 404:
+                return None, ""
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                raise RuntimeError(f"GitHub API: {path} (HTTP {error.code})") from error
+        except (URLError, TimeoutError) as error:
+            if attempt == 2:
+                raise RuntimeError(f"GitHub API: {path} ({error})") from error
+        time.sleep(2 ** (attempt + 1))
+
+
+def github_list(path, *, token=None, collection=None, **params):
     query = "".join(f"&{key}={quote(value, safe='')}" for key, value in params.items())
     page = 1
     while True:
-        request = Request(f"{API}/{path}?per_page=100&page={page}{query}", headers=headers)
-        for attempt in range(3):
-            try:
-                with urlopen(request, timeout=30) as response:
-                    entries = json.load(response)
-                    next_page = 'rel="next"' in response.headers.get("Link", "")
-                break
-            except HTTPError as error:
-                if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
-                    raise RuntimeError(f"GitHub API: {path} (HTTP {error.code})") from error
-                time.sleep(2 ** (attempt + 1))
-            except (URLError, TimeoutError) as error:
-                if attempt == 2:
-                    raise RuntimeError(f"GitHub API: {path} ({error})") from error
-                time.sleep(2 ** (attempt + 1))
+        data, link = github_request(f"{path}?per_page=100&page={page}{query}", token=token)
+        entries = json.loads(data)
         yield from entries[collection] if collection else entries
-        if not next_page:
+        if 'rel="next"' not in link:
             return
         page += 1
 
@@ -59,46 +63,65 @@ def is_public(repo):
 
 
 def collect(org, installation_token, preview_token=None):
+    token = installation_token or preview_token or os.environ.get("GH_TOKEN")
     if installation_token:
         repos = github_list("installation/repositories", token=installation_token, collection="repositories")
     else:
         repos = github_list(
             f"orgs/{org}/repos",
-            token=preview_token or os.environ.get("GH_TOKEN"),
+            token=token,
             type="all" if preview_token else "public",
         )
     tools = []
+    found_repo = False
     for repo in repos:
         if not (installation_token or preview_token) and not is_public(repo):
             continue
         if repo["owner"]["login"].casefold() != org.casefold():
             continue
-        name = repo["name"]
-        token = installation_token or preview_token or os.environ.get("GH_TOKEN")
+        found_repo = True
+        path = f"repos/{org}/{quote(repo['name'], safe='')}"
         releases = [
-            release for release in github_list(f"repos/{org}/{quote(name, safe='')}/releases", token=token)
+            release for release in github_list(f"{path}/releases", token=token)
             if release["draft"] is False and release["published_at"]
         ]
+        if not releases:
+            continue
         releases.sort(key=lambda release: release["published_at"], reverse=True)
-        tools.append((repo, releases))
-    if installation_token and not tools:
+        latest = next((release for release in releases if not release["prerelease"]), releases[0])
+        if not latest["prerelease"]:
+            data, _ = github_request(f"{path}/releases/latest", token=token, allow_missing=True)
+            if data:
+                latest_id = json.loads(data)["id"]
+                latest = next((release for release in releases if release["id"] == latest_id), latest)
+        readme = None
+        if is_public(repo) or preview_token:
+            data, _ = github_request(
+                f"{path}/readme", token=token, accept="application/vnd.github.raw+json", allow_missing=True
+            )
+            if data is not None:
+                readme = data.decode("utf-8-sig", errors="replace")
+        tools.append((repo, releases, latest, readme))
+    if installation_token and not found_repo:
         raise RuntimeError(f"{org}: the GitHub App installation returned no repositories")
-    return sorted(tools, key=lambda tool: (not tool[1], tool[0]["name"].casefold()))
+    return sorted(tools, key=lambda tool: tool[0]["name"].casefold())
 
 
-def release_row(repo_url, release, expanded, public):
+def release_row(repo_url, release, *, latest, public):
     tag = release["tag_name"]
     tag_path = quote(tag, safe="")
     release_url = f"{repo_url}/releases/tag/{tag_path}"
+    label = ("最新の先行版" if release["prerelease"] else "最新") if latest else ""
+    status = f'<span class="latest-label">{label}</span>' if label else ""
     if not public:
         return f"""
-      <div class="private-version">
-        <code>{escape(tag)}</code>
+      <div class="private-version{' latest-release' if latest else ''}">
+        {status}<code>{escape(tag)}</code>
         <a href="{release_url}">GitHubでリリース・配布ファイルを見る</a>
       </div>"""
     title = release["name"]
     title_html = f'<span class="release-name">{escape(title)}</span>' if title and title != tag else ""
-    prerelease = '<span class="status">先行版</span>' if release["prerelease"] else ""
+    prerelease = '<span class="status">先行版</span>' if release["prerelease"] and not latest else ""
     date = datetime.fromisoformat(release["published_at"]).astimezone(JST).date()
     assets = sorted(
         (asset for asset in release["assets"] if asset["state"] == "uploaded"),
@@ -113,39 +136,80 @@ def release_row(repo_url, release, expanded, public):
         f'<ul class="downloads" aria-label="配布ファイル">{asset_html}</ul>'
         if assets else '<p class="muted">配布ファイルなし</p>'
     )
+    heading = f'{status}<code>{escape(tag)}</code>{title_html}{prerelease}<time datetime="{date}">{date}</time>'
+    container = '<div class="latest-release">' if latest else '<details class="version">'
+    header = f'<div class="version-heading">{heading}</div>' if latest else f"<summary>{heading}</summary>"
+    closing = "</div>" if latest else "</details>"
     return f"""
-      <details class="version"{" open" if expanded else ""}>
-        <summary><code>{escape(tag)}</code>{title_html}{prerelease}<time datetime="{date}">{date}</time></summary>
+      {container}
+        {header}
         <div class="release-links">
           {downloads}
           <a href="{release_url}">GitHubでこのリリースを見る</a>
         </div>
-      </details>"""
+      {closing}"""
 
 
-def tool_card(org, repo, releases):
+def about_and_readme(repo_url, repo, readme, show_content):
+    if not show_content:
+        return f"""
+      <div class="repo-info">
+        <a href="{repo_url}">GitHubで About を見る</a>
+        <a href="{repo_url}#readme">GitHubで README を見る</a>
+      </div>"""
+    description = repo["description"] or ""
+    text = f"<p>{escape(description)}</p>" if description else '<p class="muted">説明未設定</p>'
+    homepage = (repo.get("homepage") or "").strip()
+    try:
+        url = urlsplit(homepage)
+        valid_homepage = url.scheme in {"https", "http"} and bool(url.hostname)
+    except ValueError:
+        valid_homepage = False
+    website = f'<a href="{escape(homepage)}">{escape(homepage)}</a>' if valid_homepage else ""
+    topics = "".join(f"<li>{escape(topic)}</li>" for topic in repo.get("topics") or [])
+    topics_html = f'<ul class="topics" aria-label="トピック">{topics}</ul>' if topics else ""
+    readme_html = '<p class="muted readme-empty">README 未登録</p>'
+    if readme is not None:
+        readme_html = f"""
+        <details class="readme">
+          <summary>README 全文</summary>
+          <a href="{repo_url}#readme">GitHubで README を見る</a>
+          <pre><code>{escape(readme)}</code></pre>
+        </details>"""
+    return f"""
+      <div class="repo-info">
+        <div class="about"><p class="about-label">About</p>{text}{website}{topics_html}</div>
+        {readme_html}
+      </div>"""
+
+
+def tool_card(org, repo, releases, latest, readme, *, local_preview):
     name = repo["name"]
     repo_url = f"https://github.com/{org}/{quote(name, safe='')}"
     public = is_public(repo)
-    description = (repo["description"] or "") if public else ""
-    description_html = f"<p>{escape(description)}</p>" if description else ""
+    show_content = public or local_preview
+    description = (repo["description"] or "") if show_content else ""
     private = '<span class="status">非公開</span>' if not public else ""
     archived = '<span class="status">アーカイブ済み</span>' if repo["archived"] else ""
-    first_stable = next((index for index, release in enumerate(releases) if not release["prerelease"]), 0)
-    versions = "".join(
-        release_row(repo_url, release, expanded=index == first_stable, public=public)
-        for index, release in enumerate(releases)
-    )
-    empty = '<p class="muted no-release">公開済みのリリースはありません。</p>'
+    versions = release_row(repo_url, latest, latest=True, public=public)
+    history = [release for release in releases if release["id"] != latest["id"]]
+    if history:
+        entries = "".join(release_row(repo_url, version, latest=False, public=public) for version in history)
+        versions += f"""
+      <details class="release-history">
+        <summary>その他のバージョン（{len(history)}件）</summary>
+        {entries}
+      </details>"""
     keywords = " ".join([name, description, *(release["tag_name"] for release in releases)])
     return f"""
     <article class="tool" data-search="{escape(keywords)}">
       <header class="tool-heading">
-        <div><h3><a href="{repo_url}">{escape(name)}</a></h3>{private}{archived}{description_html}</div>
+        <div><h3><a href="{repo_url}">{escape(name)}</a></h3>{private}{archived}</div>
         <a class="all-releases" href="{repo_url}/releases">リリース一覧</a>
       </header>
-      <div class="versions">{versions or empty}
+      <div class="versions">{versions}
       </div>
+      {about_and_readme(repo_url, repo, readme, show_content)}
     </article>"""
 
 
@@ -162,11 +226,11 @@ def build(output, include_nonpublic, preview_token=None):
     for org in ORGANIZATIONS:
         tools = collect(org, tokens.get(org), preview_token)
         anchor = org.lower()
-        releases = sum(len(releases) for _, releases in tools)
+        releases = sum(len(tool[1]) for tool in tools)
         print(f"{org}: {len(tools)} repositories, {releases} published releases", flush=True)
         nav.append(f'<li><a href="#{anchor}">{org} <span>{len(tools)}</span></a></li>')
-        cards = "".join(tool_card(org, repo, releases) for repo, releases in tools)
-        empty = '<p class="muted">掲載対象のリポジトリはありません。</p>'
+        cards = "".join(tool_card(org, *tool, local_preview=bool(preview_token)) for tool in tools)
+        empty = '<p class="muted">公開済みリリースのあるリポジトリはありません。</p>'
         sections.append(f"""
   <section class="organization" id="{anchor}" aria-labelledby="{anchor}-heading">
     <h2 id="{anchor}-heading">{org}</h2>
