@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light;
+  --ink: #152632;
+  --muted: #536570;
+  --paper: #f4f7f8;
+  --line: #ccd8de;
+  --link: #075b69;
+  --head: #163647;
+  --accent: #8ee2d4;
+  font-family: "Yu Gothic UI", "Hiragino Sans", Meiryo, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; line-height: 1.65; }
+a { color: var(--link); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: .15em; }
+:focus-visible { outline: 3px solid #008b88; outline-offset: 3px; }
+
+.wrap { width: min(68rem, calc(100% - 2.5rem)); margin-inline: auto; }
+.skip { position: absolute; left: 1rem; top: 1rem; padding: .5rem; background: white; }
+.skip:not(:focus) { clip-path: inset(50%); }
+.hero { color: white; background: var(--head); border-bottom: 5px solid var(--accent); padding-block: 2.5rem 1.8rem; }
+.hero h1 { font-size: clamp(1.65rem, 4.2vw, 2.75rem); line-height: 1.24; margin: 0 0 .65rem; }
+.hero p { margin: 0; }
+.hero .updated { color: var(--accent); font-size: .9rem; margin-top: 1rem; font-variant-numeric: tabular-nums; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+nav ul { display: flex; flex-wrap: wrap; gap: .55rem; padding: 0; margin: 0; list-style: none; }
+nav a { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .75rem; background: white; border: 1px solid var(--line); border-radius: .25rem; font-weight: 650; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+nav span { font-size: .8rem; padding-inline: .4em; background: #e3eff1; border-radius: .25rem; }
+#search-box { display: grid; gap: .25rem; font-size: .9rem; font-weight: 650; }
+#search { font: inherit; font-weight: 400; padding: .45rem .65rem; min-width: min(18rem, 100%); color: var(--ink); background: white; border: 1px solid #899fa9; border-radius: .25rem; }
+
+.organization { margin-block: 2rem 2.75rem; scroll-margin-top: 1rem; }
+.organization h2 { font-size: 1.5rem; line-height: 1.25; border-left: .25rem solid #1c827f; padding-left: .65rem; margin: 0 0 .8rem; }
+.tool { margin-block: .7rem; background: white; border: 1px solid var(--line); border-radius: .35rem; }
+.tool-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem 1.25rem; padding: .8rem 1rem; }
+.tool-heading h3 { display: inline; font-size: 1.1rem; overflow-wrap: anywhere; }
+.tool-heading p { margin: .25rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.all-releases { font-size: .9rem; flex: none; }
+.status { display: inline-block; margin-inline-start: .55rem; padding-inline: .4rem; background: #e8eef0; color: #344a55; border-radius: .2rem; font-size: .8rem; }
+.versions { border-top: 1px solid var(--line); background: #fbfcfc; }
+.version + .version, .private-version + .private-version { border-top: 1px solid var(--line); }
+.version summary, .private-version { padding: .55rem 1rem; overflow-wrap: anywhere; }
+.version summary { cursor: pointer; }
+.version summary:hover { background: #e9f3f4; }
+.version summary > * { margin-inline-end: .55rem; }
+.version summary .status { margin-inline-start: 0; }
+.release-name, time, .muted { color: var(--muted); }
+.hero time { color: inherit; }
+summary time { font-size: .9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+code { font-size: 1em; font-weight: 650; }
+.private-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem 1rem; }
+.private-version a, .release-links > a { font-size: .9rem; }
+.release-links { padding: 0 1rem .8rem 2rem; }
+.release-links p, .no-release { margin: .35rem 0; }
+.no-release { padding: .2rem 1rem; }
+.downloads { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: .25rem 0 .55rem; }
+.downloads li { min-width: 0; }
+.download { display: block; padding: .3rem .6rem; background: #dff2ef; border: 1px solid #a3cec7; border-radius: .25rem; font-weight: 650; overflow-wrap: anywhere; }
+.footer { border-top: 1px solid var(--line); margin-block: 2rem; padding-top: 1rem; font-size: .9rem; }
+
+@media (max-width: 35rem) {
+  .wrap { width: calc(100% - 1.5rem); }
+  .hero { padding-block: 1.8rem 1.4rem; }
+  .tool-heading { flex-direction: column; }
+  #search-box { width: 100%; }
+}

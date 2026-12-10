@@ -1,0 +1,81 @@
+name: Update release catalog
+
+on:
+  schedule:
+    - cron: '17 21 * * *' # 06:17 JST the following day
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Get Pckk-GIS installation token
+        id: gis
+        if: vars.RELEASE_INCLUDE_NONPUBLIC == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: Pckk-GIS
+          permission-contents: read
+      - name: Get Pckk-iRIC installation token
+        id: iric
+        if: vars.RELEASE_INCLUDE_NONPUBLIC == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: Pckk-iRIC
+          permission-contents: read
+      - name: Get Pckk-DataTools installation token
+        id: datatools
+        if: vars.RELEASE_INCLUDE_NONPUBLIC == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: Pckk-DataTools
+          permission-contents: read
+      - name: Generate static catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_INCLUDE_NONPUBLIC: ${{ vars.RELEASE_INCLUDE_NONPUBLIC }}
+          PCKK_GIS_INSTALLATION_TOKEN: ${{ steps.gis.outputs.token }}
+          PCKK_IRIC_INSTALLATION_TOKEN: ${{ steps.iric.outputs.token }}
+          PCKK_DATATOOLS_INSTALLATION_TOKEN: ${{ steps.datatools.outputs.token }}
+        run: |
+          if [[ "$RELEASE_INCLUDE_NONPUBLIC" == "true" ]]; then
+            python3 build.py --include-nonpublic
+          else
+            python3 build.py
+          fi
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
