@@ -14,6 +14,10 @@ function normalize(value) {
 function indexDescription(element) {
   if (!element) return null;
   const text = element.textContent;
+  return {element, text, marked: false, ...indexText(text)};
+}
+
+function indexText(text) {
   const positions = [];
   const segments = segmenter?.segment(text) ?? Array.from(text, (segment) => ({segment}));
   let index = 0;
@@ -23,25 +27,34 @@ function indexDescription(element) {
     for (let i = 0; i < length; i++) positions.push(range);
     index += segment.length;
   }
-  return {element, text, positions, normalized: normalize(text), marked: false};
+  return {positions, normalized: normalize(text)};
 }
 
-function markDescription(description, terms) {
-  if (!description) return;
-  const {element, text, normalized, positions} = description;
+function matchRanges({normalized, positions}, terms) {
   const ranges = [];
   for (const term of terms) {
     for (let match = normalized.indexOf(term); match !== -1; match = normalized.indexOf(term, match + 1)) {
       ranges.push([positions[match][0], positions[match + term.length - 1][1]]);
     }
   }
+  return ranges.sort(([left], [right]) => left - right);
+}
+
+function markDescription(description, terms) {
+  if (!description) return;
+  const {element, text} = description;
+  const ranges = matchRanges(description, terms);
   if (!ranges.length) {
     if (description.marked) element.textContent = text;
     description.marked = false;
     return;
   }
 
-  ranges.sort(([left], [right]) => left - right);
+  element.replaceChildren(markedText(text, ranges));
+  description.marked = true;
+}
+
+function markedText(text, ranges) {
   const content = document.createDocumentFragment();
   let cursor = 0;
   let mark = null;
@@ -57,8 +70,39 @@ function markDescription(description, terms) {
     cursor = end;
   }
   content.append(text.slice(cursor));
-  element.replaceChildren(content);
-  description.marked = true;
+  return content;
+}
+
+function markReadme(entry, terms) {
+  for (const {node, wrapper} of entry.readmeMarks) wrapper.replaceWith(node);
+  entry.readmeMarks = [];
+  if (!entry.readme?.open || !terms.length) return;
+
+  const content = entry.readme.querySelector(".readme-content");
+  if (!content || !terms.some((term) => entry.readmeText.includes(term))) return;
+  const ranges = matchRanges(indexText(content.textContent), terms);
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+
+  let offset = 0;
+  let firstRange = 0;
+  for (const node of nodes) {
+    const end = offset + node.length;
+    while (firstRange < ranges.length && ranges[firstRange][1] <= offset) firstRange++;
+    const local = [];
+    for (let i = firstRange; i < ranges.length && ranges[i][0] < end; i++) {
+      const [start, stop] = ranges[i];
+      if (stop > offset) local.push([Math.max(0, start - offset), Math.min(node.length, stop - offset)]);
+    }
+    if (local.length && node.length) {
+      const wrapper = document.createElement("span");
+      wrapper.append(markedText(node.data, local));
+      node.replaceWith(wrapper);
+      entry.readmeMarks.push({node, wrapper});
+    }
+    offset = end;
+  }
 }
 
 const sections = [...document.querySelectorAll(".organization")].map((section) => {
@@ -70,7 +114,7 @@ const sections = [...document.querySelectorAll(".organization")].map((section) =
       row,
       tag: normalize(row.querySelector("code").textContent),
     }));
-    return {
+    const entry = {
       tool,
       history,
       versions,
@@ -79,8 +123,13 @@ const sections = [...document.querySelectorAll(".organization")].map((section) =
       description: indexDescription(tool.querySelector(".about-description")),
       readmeText: normalize(tool.querySelector(".readme-content")?.textContent ?? ""),
       readmeMatch: tool.querySelector(".readme-match"),
+      readme: tool.querySelector("details.readme"),
+      readmeMarks: [],
+      readmeTerms: [],
       openedBySearch: false,
     };
+    entry.readme?.addEventListener("toggle", () => markReadme(entry, entry.readmeTerms));
+    return entry;
   });
   return {
     section,
@@ -106,6 +155,8 @@ function filterTools() {
       tool.hidden = !visible;
       count += Number(visible);
       markDescription(entry.description, visible ? terms : []);
+      entry.readmeTerms = visible ? terms : [];
+      if (entry.readmeMatch) markReadme(entry, entry.readmeTerms);
       if (readmeMatch) {
         readmeMatch.hidden = !(visible && detailTerms.some((term) => readmeText.includes(term)));
       }

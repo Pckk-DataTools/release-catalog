@@ -70,7 +70,7 @@ code { font-size: 1em; font-weight: 650; }
 .about { margin-top: .55rem; overflow-wrap: anywhere; }
 .about-label { margin: 0 0 .07rem; color: var(--muted); font-size: .82rem; font-weight: 650; }
 .about p { margin: 0; font-size: .96rem; }
-.about-description mark { border-radius: .12rem; background: #ffeca0; color: #392a11; box-decoration-break: clone; }
+.about-description mark, .readme-content mark { border-radius: .12rem; background: #ffeca0; color: #392a11; box-decoration-break: clone; }
 .project-link { display: inline-block; margin-top: .3rem; font-size: .87rem; }
 .topics { display: flex; flex-wrap: wrap; gap: .3rem .4rem; padding: 0; margin: .35rem 0 0; list-style: none; }
 .topics li { padding: 0 .35rem; background: #edf2f3; color: var(--muted); border-radius: .2rem; font-size: .78rem; }
