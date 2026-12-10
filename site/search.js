@@ -3,9 +3,62 @@ const sortOrder = document.querySelector("#sort-order");
 const resultCount = document.querySelector("#result-count");
 const emptySearch = document.querySelector("#empty-search");
 const collator = new Intl.Collator("ja", {numeric: true, sensitivity: "base"});
+const segmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("ja", {granularity: "grapheme"})
+  : null;
 
 function normalize(value) {
   return value.normalize("NFKC").toLowerCase();
+}
+
+function indexDescription(element) {
+  if (!element) return null;
+  const text = element.textContent;
+  const positions = [];
+  const segments = segmenter?.segment(text) ?? Array.from(text, (segment) => ({segment}));
+  let index = 0;
+  for (const {segment} of segments) {
+    const range = [index, index + segment.length];
+    const length = normalize(segment).length;
+    for (let i = 0; i < length; i++) positions.push(range);
+    index += segment.length;
+  }
+  return {element, text, positions, normalized: normalize(text), marked: false};
+}
+
+function markDescription(description, terms) {
+  if (!description) return;
+  const {element, text, normalized, positions} = description;
+  const ranges = [];
+  for (const term of terms) {
+    for (let match = normalized.indexOf(term); match !== -1; match = normalized.indexOf(term, match + 1)) {
+      ranges.push([positions[match][0], positions[match + term.length - 1][1]]);
+    }
+  }
+  if (!ranges.length) {
+    if (description.marked) element.textContent = text;
+    description.marked = false;
+    return;
+  }
+
+  ranges.sort(([left], [right]) => left - right);
+  const content = document.createDocumentFragment();
+  let cursor = 0;
+  let mark = null;
+  for (const [start, end] of ranges) {
+    if (mark && start < cursor) {
+      mark.textContent += text.slice(cursor, Math.max(cursor, end));
+      cursor = Math.max(cursor, end);
+      continue;
+    }
+    mark = document.createElement("mark");
+    mark.textContent = text.slice(start, end);
+    content.append(text.slice(cursor, start), mark);
+    cursor = end;
+  }
+  content.append(text.slice(cursor));
+  element.replaceChildren(content);
+  description.marked = true;
 }
 
 const sections = [...document.querySelectorAll(".organization")].map((section) => {
@@ -23,6 +76,7 @@ const sections = [...document.querySelectorAll(".organization")].map((section) =
       versions,
       name: tool.dataset.name,
       keywords: normalize(tool.dataset.search),
+      description: indexDescription(tool.querySelector(".about-description")),
       readmeText: normalize(tool.querySelector(".readme-content")?.textContent ?? ""),
       readmeMatch: tool.querySelector(".readme-match"),
       openedBySearch: false,
@@ -51,6 +105,7 @@ function filterTools() {
       );
       tool.hidden = !visible;
       count += Number(visible);
+      markDescription(entry.description, visible ? terms : []);
       if (readmeMatch) {
         readmeMatch.hidden = !(visible && detailTerms.some((term) => readmeText.includes(term)));
       }
@@ -93,7 +148,7 @@ function reorderTools() {
 
 function updateCurrentOrganization() {
   const visible = sections.filter(({section}) => !section.hidden);
-  const current = visible.findLast(({section}) => section.getBoundingClientRect().top <= 96) ?? visible[0];
+  const current = visible.slice().reverse().find(({section}) => section.getBoundingClientRect().top <= 96) ?? visible[0];
   for (const entry of sections) {
     if (entry === current) entry.navLink.setAttribute("aria-current", "location");
     else entry.navLink.removeAttribute("aria-current");

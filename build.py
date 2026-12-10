@@ -158,7 +158,7 @@ def release_row(repo_url, release, *, latest, public):
 
 def repository_about(repo, show_extra_about):
     description = repo["description"] or ""
-    text = f"<p>{escape(description)}</p>" if description else '<p class="muted">説明未設定</p>'
+    text = f'<p class="about-description">{escape(description)}</p>' if description else '<p class="muted">説明未設定</p>'
     homepage = (repo.get("homepage") or "").strip() if show_extra_about else ""
     try:
         url = urlsplit(homepage)
