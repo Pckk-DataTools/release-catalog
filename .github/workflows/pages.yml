@@ -22,6 +22,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Install catalog dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
       - name: Get Pckk-GIS installation token
         id: gis
         if: vars.RELEASE_INCLUDE_NONPUBLIC == 'true'
@@ -58,9 +62,9 @@ jobs:
           PCKK_DATATOOLS_INSTALLATION_TOKEN: ${{ steps.datatools.outputs.token }}
         run: |
           if [[ "$RELEASE_INCLUDE_NONPUBLIC" == "true" ]]; then
-            python3 build.py --include-nonpublic
+            .venv/bin/python build.py --include-nonpublic
           else
-            python3 build.py
+            .venv/bin/python build.py
           fi
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

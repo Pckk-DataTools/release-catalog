@@ -75,12 +75,20 @@ code { font-size: 1em; font-weight: 650; }
 .repo-info { display: flex; flex-wrap: wrap; align-items: start; gap: .65rem 1rem; border-top: 1px solid var(--line); padding: .65rem 1rem; overflow-wrap: anywhere; }
 .about, .readme { width: 100%; }
 .about p, .readme-empty { margin: 0; }
-.about-label { font-weight: 650; }
+.about-label { margin: 0; font-size: 1rem; font-weight: 650; }
 .topics { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: .4rem 0 0; list-style: none; }
 .topics li { padding-inline: .45rem; background: #e8eef0; border-radius: .2rem; font-size: .85rem; }
-.readme a { font-size: .9rem; }
-.readme pre { margin: .45rem 0 0; padding: .75rem; background: var(--paper); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
-.readme pre code { font-weight: 400; }
+.readme > a { font-size: .9rem; }
+.readme-content { margin-top: .45rem; padding: .75rem 1rem; background: var(--paper); border: 1px solid var(--line); overflow-x: auto; }
+.readme-content h1, .readme-content h2 { font-size: 1.35rem; }
+.readme-content h3, .readme-content h4 { font-size: 1.1rem; }
+.readme-content h1, .readme-content h2, .readme-content h3, .readme-content h4 { margin: 1em 0 .35em; line-height: 1.3; }
+.readme-content img { max-width: 100%; height: auto; vertical-align: middle; }
+.readme-content pre { padding: .65rem; background: #e8eef0; overflow-x: auto; }
+.readme-content pre code { font-weight: 400; }
+.readme-content table { border-collapse: collapse; }
+.readme-content th, .readme-content td { padding: .3rem .5rem; border: 1px solid var(--line); text-align: start; }
+.readme-content blockquote { margin-inline: 0; padding-inline-start: .85rem; border-left: 3px solid var(--line); }
 .footer { border-top: 1px solid var(--line); margin-block: 2rem; padding-top: 1rem; font-size: .9rem; }
 
 @media (max-width: 35rem) {

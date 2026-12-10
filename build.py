@@ -16,6 +16,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from readme_view import render_readme
+
 ORGANIZATIONS = ("Pckk-GIS", "Pckk-iRIC", "Pckk-DataTools")
 ROOT = Path(__file__).resolve().parent
 API = "https://api.github.com"
@@ -96,15 +98,39 @@ def collect(org, installation_token, preview_token=None):
                 latest = next((release for release in releases if release["id"] == latest_id), latest)
         readme = None
         if is_public(repo) or preview_token:
-            data, _ = github_request(
-                f"{path}/readme", token=token, accept="application/vnd.github.raw+json", allow_missing=True
-            )
-            if data is not None:
-                readme = data.decode("utf-8-sig", errors="replace")
+            readme = repository_readme(org, repo, path, token)
         tools.append((repo, releases, latest, readme))
     if installation_token and not found_repo:
         raise RuntimeError(f"{org}: the GitHub App installation returned no repositories")
     return sorted(tools, key=lambda tool: tool[0]["name"].casefold())
+
+
+def repository_readme(org, repo, path, token):
+    metadata, _ = github_request(f"{path}/readme", token=token, allow_missing=True)
+    if metadata is None:
+        return None
+    filename = json.loads(metadata)["path"]
+    html, _ = github_request(f"{path}/readme", token=token, accept="application/vnd.github.html+json", allow_missing=True)
+    if html is None:
+        return None
+
+    def load_image(image_path):
+        data, _ = github_request(
+            f"{path}/contents/{quote(image_path, safe='/')}",
+            token=token,
+            accept="application/vnd.github.raw+json",
+            allow_missing=True,
+        )
+        return data
+
+    repo_url = f"https://github.com/{org}/{quote(repo['name'], safe='')}"
+    return render_readme(
+        html.decode("utf-8-sig", errors="replace"),
+        repo_url,
+        filename,
+        image_loader=None if is_public(repo) else load_image,
+        default_branch=repo["default_branch"],
+    )
 
 
 def release_row(repo_url, release, *, latest, public):
@@ -154,7 +180,7 @@ def about_and_readme(repo_url, repo, readme, show_content):
     if not show_content:
         return f"""
       <div class="repo-info">
-        <a href="{repo_url}">GitHubで About を見る</a>
+        <a href="{repo_url}">GitHubで概要を見る</a>
         <a href="{repo_url}#readme">GitHubで README を見る</a>
       </div>"""
     description = repo["description"] or ""
@@ -174,11 +200,11 @@ def about_and_readme(repo_url, repo, readme, show_content):
         <details class="readme">
           <summary>README 全文</summary>
           <a href="{repo_url}#readme">GitHubで README を見る</a>
-          <pre><code>{escape(readme)}</code></pre>
+          <div class="readme-content">{readme}</div>
         </details>"""
     return f"""
       <div class="repo-info">
-        <div class="about"><p class="about-label">About</p>{text}{website}{topics_html}</div>
+        <div class="about"><h4 class="about-label">概要</h4>{text}{website}{topics_html}</div>
         {readme_html}
       </div>"""
 
