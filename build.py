@@ -243,7 +243,7 @@ def build(output, include_nonpublic, preview_token=None):
     page = template.replace("<!-- NAVIGATION -->", "".join(nav))
     page = page.replace("<!-- UPDATED -->", f'<time datetime="{now.isoformat()}">{now:%Y-%m-%d %H:%M} JST</time>')
     page = page.replace("<!-- ORGANIZATIONS -->", "".join(sections))
-    (output / "index.html").write_text(page, encoding="utf-8")
+    (output / "index.html").write_text(page, encoding="utf-8", newline="\n")
     for filename in ("style.css", "search.js"):
         shutil.copyfile(ROOT / "site" / filename, output / filename)
 
