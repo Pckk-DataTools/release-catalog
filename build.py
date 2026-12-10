@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 from readme_view import render_readme
 
 ORGANIZATIONS = ("Pckk-GIS", "Pckk-iRIC", "Pckk-DataTools")
+EXCLUDED_REPOSITORIES = {"pckk-iric/test-cabernet2d", "pckk-datatools/diex-flow"}
 ROOT = Path(__file__).resolve().parent
 API = "https://api.github.com"
 JST = timezone(timedelta(hours=9))
@@ -82,6 +83,8 @@ def collect(org, installation_token, preview_token=None):
         if repo["owner"]["login"].casefold() != org.casefold():
             continue
         found_repo = True
+        if f"{org}/{repo['name']}".casefold() in EXCLUDED_REPOSITORIES:
+            continue
         path = f"repos/{org}/{quote(repo['name'], safe='')}"
         releases = [
             release for release in github_list(f"{path}/releases", token=token)

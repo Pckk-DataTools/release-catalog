@@ -6,7 +6,7 @@ Pckk-GIS、Pckk-iRIC、Pckk-DataTools のリポジトリを横断して、バー
 
 - 毎日 06:17 JST に GitHub Actions がカタログを生成し、GitHub Pages に公開します。
 - 手動で更新するには、[Update release catalog](https://github.com/Pckk-DataTools/release-catalog/actions/workflows/pages.yml) で `Run workflow` を開き、`main` を選んで実行します。GitHub CLI でも `gh workflow run pages.yml --ref main -R Pckk-DataTools/release-catalog` で実行できます。
-- 起動時にリポジトリとリリースを再取得し、公開済みリリースのあるリポジトリを掲載します。GitHub API からの取得に失敗した場合は、その回の公開を中止します。
+- 起動時にリポジトリとリリースを再取得し、公開済みリリースのあるリポジトリを掲載します。リポジトリ単位の掲載除外は `build.py` の `EXCLUDED_REPOSITORIES` で管理します。GitHub API からの取得に失敗した場合は、その回の公開を中止します。
 - GitHub は、60日間活動のない公開リポジトリの定期ワークフローを無効にする場合があります。停止時は Actions でワークフローを再度有効にしてください。 [GitHub Actions のスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 ## 掲載内容
