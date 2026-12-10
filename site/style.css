@@ -50,28 +50,22 @@ nav span { font-size: .8rem; padding-inline: .4em; background: #e3eff1; border-r
 .all-releases { font-size: .9rem; flex: none; }
 .status { display: inline-block; margin-inline-start: .55rem; padding-inline: .4rem; background: #e8eef0; color: #344a55; border-radius: .2rem; font-size: .8rem; }
 .versions { border-top: 1px solid var(--line); background: #fbfcfc; }
-.version + .version, .private-version + .private-version { border-top: 1px solid var(--line); }
-.version summary, .version-heading, .private-version, .release-history > summary { padding: .55rem 1rem; overflow-wrap: anywhere; }
+.version-row + .version-row { border-top: 1px solid var(--line); }
+.version-row, .release-history > summary { padding: .55rem 1rem; overflow-wrap: anywhere; }
+.version-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .15rem 1rem; }
 .version-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .65rem; }
 .latest-release { background: #eff8f6; }
 .latest-label { padding-inline: .45rem; color: #075b69; background: #d9efea; border-radius: .2rem; font-size: .85rem; font-weight: 650; }
 .release-history { border-top: 1px solid var(--line); }
 .release-history > summary, .readme > summary { font-weight: 650; }
-.version summary, .release-history > summary, .readme summary { cursor: pointer; }
-.version summary:hover, .release-history > summary:hover { background: #e9f3f4; }
-.version summary > * { margin-inline-end: .55rem; }
-.version summary .status { margin-inline-start: 0; }
+.release-history > summary, .readme summary { cursor: pointer; }
+.release-history > summary:hover { background: #e9f3f4; }
+.version-heading .status { margin-inline-start: 0; }
 .release-name, time, .muted { color: var(--muted); }
 .hero time { color: inherit; }
-summary time, .version-heading time { font-size: .9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.version-heading time { font-size: .9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 code { font-size: 1em; font-weight: 650; }
-.private-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem 1rem; }
-.private-version a, .release-links > a { font-size: .9rem; }
-.release-links { padding: 0 1rem .8rem 2rem; }
-.release-links p { margin: .35rem 0; }
-.downloads { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: .25rem 0 .55rem; }
-.downloads li { min-width: 0; }
-.download { display: block; padding: .3rem .6rem; background: #dff2ef; border: 1px solid #a3cec7; border-radius: .25rem; font-weight: 650; overflow-wrap: anywhere; }
+.version-row > a { font-size: .9rem; }
 .repo-info { display: flex; flex-wrap: wrap; align-items: start; gap: .65rem 1rem; border-top: 1px solid var(--line); padding: .65rem 1rem; overflow-wrap: anywhere; }
 .about, .readme { width: 100%; }
 .about p, .readme-empty { margin: 0; }

@@ -1,10 +1,13 @@
 """Render GitHub's README HTML as a fragment of the release catalog."""
 
+import re
 from base64 import b64encode
 from mimetypes import guess_type
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
 import nh3
+
+RELEASE_ASSET_PATH = re.compile(r"^(/[^/]+/[^/]+/releases)/(?:latest/download/[^/]+|download/(.+)/[^/]+)/?$")
 
 
 def render_readme(html, repo_url, readme_path, *, image_loader=None, default_branch=None):
@@ -41,9 +44,15 @@ def render_readme(html, repo_url, readme_path, *, image_loader=None, default_bra
             base = raw_url if image else file_url
             absolute = urljoin(base if value.startswith("/") else base + path, value.lstrip("/"))
 
-        if not image:
-            return absolute
         location = urlsplit(absolute)
+        if not image:
+            if location.hostname == "github.com":
+                asset = RELEASE_ASSET_PATH.fullmatch(location.path)
+                if asset:
+                    releases, tag = asset.groups()
+                    destination = f"tag/{tag}" if tag else "latest"
+                    return f"https://github.com{releases}/{destination}"
+            return absolute
         refs = {"HEAD"}
         if default_branch:
             refs.add(default_branch)

@@ -137,41 +137,20 @@ def release_row(repo_url, release, *, latest, public):
     release_url = f"{repo_url}/releases/tag/{tag_path}"
     label = ("最新の先行版" if release["prerelease"] else "最新") if latest else ""
     status = f'<span class="latest-label">{label}</span>' if label else ""
-    if not public:
-        return f"""
-      <div class="private-version{' latest-release' if latest else ''}">
-        {status}<code>{escape(tag)}</code>
-        <a href="{release_url}">GitHubでリリース・配布ファイルを見る</a>
-      </div>"""
-    title = release["name"]
+    title = release["name"] if public else None
     title_html = f'<span class="release-name">{escape(title)}</span>' if title and title != tag else ""
-    prerelease = '<span class="status">先行版</span>' if release["prerelease"] and not latest else ""
-    date = datetime.fromisoformat(release["published_at"]).astimezone(JST).date()
-    assets = sorted(
-        (asset for asset in release["assets"] if asset["state"] == "uploaded"),
-        key=lambda asset: asset["name"].casefold(),
-    )
-    asset_html = "".join(
-        f'<li><a class="download" href="{repo_url}/releases/download/{tag_path}/'
-        f'{quote(asset["name"], safe="")}">{escape(asset["name"])}</a></li>'
-        for asset in assets
-    )
-    downloads = (
-        f'<ul class="downloads" aria-label="配布ファイル">{asset_html}</ul>'
-        if assets else '<p class="muted">配布ファイルなし</p>'
-    )
-    heading = f'{status}<code>{escape(tag)}</code>{title_html}{prerelease}<time datetime="{date}">{date}</time>'
-    container = '<div class="latest-release">' if latest else '<details class="version">'
-    header = f'<div class="version-heading">{heading}</div>' if latest else f"<summary>{heading}</summary>"
-    closing = "</div>" if latest else "</details>"
+    prerelease = '<span class="status">先行版</span>' if public and release["prerelease"] and not latest else ""
+    date_html = ""
+    if public:
+        date = datetime.fromisoformat(release["published_at"]).astimezone(JST).date()
+        date_html = f'<time datetime="{date}">{date}</time>'
     return f"""
-      {container}
-        {header}
-        <div class="release-links">
-          {downloads}
-          <a href="{release_url}">GitHubでこのリリースを見る</a>
+      <div class="version-row{' latest-release' if latest else ''}">
+        <div class="version-heading">
+          {status}<code>{escape(tag)}</code>{title_html}{prerelease}{date_html}
         </div>
-      {closing}"""
+        <a href="{release_url}">GitHubでリリースを見る</a>
+      </div>"""
 
 
 def about_and_readme(repo_url, repo, readme, show_extra_about):
