@@ -155,12 +155,25 @@ function updateCurrentOrganization() {
   }
 }
 
-document.querySelector("#catalog-controls").hidden = false;
-search.addEventListener("input", filterTools);
+const initialQuery = new URL(location.href).searchParams.get("q");
+if (initialQuery !== null) search.value = initialQuery;
+function applyQuery() {
+  filterTools();
+  if (!["http:", "https:"].includes(location.protocol)) return;
+  const url = new URL(location.href);
+  if (search.value.trim()) url.searchParams.set("q", search.value.trim());
+  else url.searchParams.delete("q");
+  if (url.href !== location.href) window.history.replaceState(null, "", url);
+}
+document.querySelector("#catalog-controls").addEventListener("submit", (event) => {
+  event.preventDefault();
+  applyQuery();
+});
+search.addEventListener("input", applyQuery);
 sortOrder.addEventListener("change", reorderTools);
 document.querySelector("#clear-search").addEventListener("click", () => {
   search.value = "";
-  filterTools();
+  applyQuery();
   search.focus();
 });
 let scrollFrame;

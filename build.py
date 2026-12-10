@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import time
 import webbrowser
@@ -150,8 +149,16 @@ def release_row(repo_url, release, *, latest, public):
     if public:
         date = datetime.fromisoformat(release["published_at"]).astimezone(JST).date()
         date_html = f'<time datetime="{date}">{date}</time>'
+    if latest:
+        return f"""
+      <div class="version-row latest-release">
+        <a class="latest-link" href="{release_url}" aria-label="{escape(tag)} のリリースをGitHubで見る">
+          {status}<code>{escape(tag)}</code><span class="external-label">GitHub ↗</span>
+        </a>
+        {title_html}{date_html}
+      </div>"""
     return f"""
-      <div class="version-row{' latest-release' if latest else ''}">
+      <div class="version-row">
         <div class="version-heading">
           {status}<code>{escape(tag)}</code>{title_html}{prerelease}{date_html}
         </div>
@@ -251,12 +258,12 @@ def build(output, include_nonpublic, preview_token=None):
     now = datetime.now(JST).replace(microsecond=0)
     output.mkdir(parents=True, exist_ok=True)
     template = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    page = template.replace("<!-- NAVIGATION -->", "".join(nav))
+    page = template.replace("/* CATALOG STYLES */", (ROOT / "site/style.css").read_text(encoding="utf-8"))
+    page = page.replace("/* CATALOG SEARCH */", (ROOT / "site/search.js").read_text(encoding="utf-8"))
+    page = page.replace("<!-- NAVIGATION -->", "".join(nav))
     page = page.replace("<!-- UPDATED -->", f'<time datetime="{now.isoformat()}">{now:%Y-%m-%d %H:%M} JST</time>')
     page = page.replace("<!-- ORGANIZATIONS -->", "".join(sections))
     (output / "index.html").write_text(page, encoding="utf-8", newline="\n")
-    for filename in ("style.css", "search.js"):
-        shutil.copyfile(ROOT / "site" / filename, output / filename)
 
 
 def serve_preview(output):
